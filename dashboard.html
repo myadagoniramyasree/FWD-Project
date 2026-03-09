@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMS — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar"></aside>
+  <div class="topbar"></div>
+  <main class="main fade-in">
+    <div class="page-hd">
+      <div class="page-hd-l">
+        <div class="ph-title">Dashboard</div>
+        <div class="ph-sub" id="dash-date"></div>
+      </div>
+      <div class="page-hd-r">
+        <button class="btn btn-secondary" onclick="location.href='employees.html'">➕ Add Employee</button>
+        <button class="btn btn-secondary" onclick="location.href='attendance.html'">📅 Mark Attendance</button>
+        <button class="btn btn-danger btn-sm" onclick="confirm2('Delete ALL employees, attendance, and requests?', ()=>{DB.clearAll();buildDash()})">🗑 Clear Data</button>
+      </div>
+    </div>
+    <div class="g4 mb-20" id="kpi-row"></div>
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px">
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-hd-icon">📊</div>
+          <div class="card-title">Monthly Attendance Overview</div>
+          <select class="inp" id="chart-mo" style="width:auto;padding:6px 32px 6px 10px;font-size:12.5px" onchange="buildChart()"></select>
+        </div>
+        <div class="card-body">
+          <div style="height:240px;position:relative"><canvas id="main-chart"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><div class="card-hd-icon">👥</div><div class="card-title">Team Breakdown</div></div>
+        <div class="card-body" style="padding:16px 22px" id="team-breakdown"></div>
+      </div>
+    </div>
+    <div class="g3">
+      <div class="card">
+        <div class="card-hd"><div class="card-hd-icon">📋</div><div class="card-title">Recent Requests</div><a href="requests.html" style="font-size:12px;color:var(--blue);font-weight:600">View all →</a></div>
+        <div style="padding:0 4px" id="recent-reqs"></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><div class="card-hd-icon">⏳</div><div class="card-title">Pending Approvals</div><a href="approvals.html" style="font-size:12px;color:var(--blue);font-weight:600">Manage →</a></div>
+        <div style="padding:0 4px" id="quick-approvals"></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><div class="card-hd-icon">🏢</div><div class="card-title">Directory Overview</div></div>
+        <div class="card-body" id="dir-overview"></div>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="app.js"></script>
+<script>
+if (!Auth.guard()) throw '';
+renderSidebar('dashboard');
+renderTopbar('Dashboard');
+document.getElementById('dash-date').textContent = new Date().toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+let mainChart = null;
+
+function buildDash() {
+  const emps  = Emps.all();
+  const reqs  = Reqs.all();
+  const pend  = reqs.filter(r=>r.status==='pending');
+  const users = Users.all();
+  const depts = new Set(emps.map(e=>e.department).filter(Boolean)).size;
+  const apprd = reqs.filter(r=>r.status==='approved').length;
+
+  document.getElementById('kpi-row').innerHTML = [
+    {label:'Total Employees', val:emps.length,  icon:'👥', color:'var(--blue)',  pale:'#e8f0ff',  trend:'+'+emps.length+' total'},
+    {label:'Departments',     val:depts,         icon:'🏢', color:'var(--violet)',pale:'var(--violet-pale)', trend:'Active units'},
+    {label:'Pending Requests',val:pend.length,   icon:'⏳', color:'var(--amber)', pale:'var(--amber-pale)', trend:'Need action'},
+    {label:'Approved Requests',val:apprd,        icon:'✅', color:'var(--green)', pale:'var(--green-pale)',  trend:'This period'},
+  ].map(k=>`
+    <div class="kpi-card" style="--kpi-color:${k.color};--kpi-pale:${k.pale}">
+      <div class="kpi-icon">${k.icon}</div>
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value">${k.val}</div>
+      <div class="kpi-trend">${k.trend}</div>
+    </div>`).join('');
+
+  const byD={};
+  emps.forEach(e=>{byD[e.designation]=(byD[e.designation]||0)+1});
+  const colors=['var(--blue)','var(--violet)','var(--green)','var(--amber)','var(--red)','var(--cyan)'];
+  document.getElementById('team-breakdown').innerHTML = Object.entries(byD).length ? Object.entries(byD).map(([d,c],i)=>`
+    <div style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+        <span style="font-size:13px;font-weight:600;color:var(--text-2)">${d}</span>
+        <span style="font-size:12.5px;font-weight:700;color:${colors[i%colors.length]}">${c}</span>
+      </div>
+      <div class="progress"><div class="progress-bar" style="width:${Math.round(c/emps.length*100)}%;background:${colors[i%colors.length]}"></div></div>
+    </div>`).join('') : '<div class="empty"><div class="e-ico">👥</div><p>No employees yet</p></div>';
+
+  const recent = [...reqs].sort((a,b)=>b.createdAt-a.createdAt).slice(0,5);
+  const allU   = [...emps,...users];
+  document.getElementById('recent-reqs').innerHTML = recent.length ? recent.map(r=>{
+    const p=allU.find(e=>e.id===r.empId);
+    const sc={pending:'b-amber',approved:'b-green',rejected:'b-red'};
+    return `<div style="display:flex;align-items:center;gap:11px;padding:12px 18px;border-bottom:1px solid var(--border-2)">
+      <div class="td-ava" style="width:34px;height:34px;font-size:13px">${p?.name?.charAt(0)||'?'}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:600;color:var(--text)">${p?.name||'Unknown'}</div>
+        <div style="font-size:12px;color:var(--text-3);text-transform:capitalize">${r.type}</div>
+      </div>
+      <span class="badge ${sc[r.status]||'b-navy'}"><span class="badge-dot"></span>${r.status}</span>
+    </div>`;
+  }).join('') : '<div class="empty" style="padding:32px"><div class="e-ico">📋</div><p>No requests yet</p></div>';
+
+  document.getElementById('quick-approvals').innerHTML = pend.length ? pend.slice(0,4).map(r=>{
+    const p=allU.find(e=>e.id===r.empId);
+    return `<div style="display:flex;align-items:center;gap:11px;padding:12px 18px;border-bottom:1px solid var(--border-2)">
+      <div class="td-ava" style="width:34px;height:34px;font-size:13px">${p?.name?.charAt(0)||'?'}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:600">${p?.name||'Unknown'}</div>
+        <div style="font-size:12px;color:var(--text-3);text-transform:capitalize">${r.type}</div>
+      </div>
+      <div style="display:flex;gap:5px">
+        <button class="btn btn-success btn-xs" onclick="quickApprove('${r.id}')">✓</button>
+        <button class="btn btn-danger  btn-xs" onclick="quickReject('${r.id}')">✗</button>
+      </div>
+    </div>`;
+  }).join('') : '<div style="text-align:center;padding:32px 20px;color:var(--text-3);font-size:13px">✅ All clear — no pending</div>';
+
+  const avgAtt=(()=>{const a=Att.all();if(!a.length)return 0;const p=a.reduce((s,r)=>s+r.presentDays,0);const w=a.reduce((s,r)=>s+r.workingDays,0);return w?Math.round(p/w*100):0;})();
+  document.getElementById('dir-overview').innerHTML=`
+    <div style="text-align:center;padding:8px 0 20px">
+      <div style="font-family:var(--font-h);font-size:56px;font-weight:800;color:var(--blue);line-height:1">${emps.length}</div>
+      <div style="font-size:13px;color:var(--text-3);margin-top:4px">Total Employees</div>
+    </div>
+    <div class="divider"></div>
+    ${[['Avg Attendance',avgAtt+'%',avgAtt>=80?'var(--green)':'var(--red)'],['Attendance Records',Att.all().length,'var(--blue)'],['Total Requests',reqs.length,'var(--violet)']].map(([l,v,c])=>`
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border-2)">
+        <span style="font-size:13px;color:var(--text-3)">${l}</span>
+        <span style="font-weight:700;font-size:14px;color:${c}">${v}</span>
+      </div>`).join('')}`;
+  buildChart();
+}
+
+function buildChart() {
+  const mos=allMonths();
+  const sel=document.getElementById('chart-mo');
+  if(!sel.options.length) mos.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;sel.appendChild(o);});
+  const mo=sel.value||mos[0];
+  const emps=Emps.all();
+  const labels=emps.map(e=>e.name.split(' ')[0]);
+  const present=emps.map(e=>{const r=Att.find(e.id,mo);return r?r.presentDays:0;});
+  const absent=emps.map(e=>{const r=Att.find(e.id,mo);return r?Math.max(0,r.workingDays-r.presentDays):0;});
+  const leave=emps.map(e=>Reqs.byEmp(e.id).filter(r=>r.type==='leave'&&r.status==='approved').length);
+  const ctx=document.getElementById('main-chart').getContext('2d');
+  if(mainChart) mainChart.destroy();
+  mainChart=new Chart(ctx,{type:'bar',data:{labels:labels.length?labels:['No Data'],datasets:[
+    {label:'Present',data:present.length?present:[0],backgroundColor:'rgba(0,102,255,.82)',borderRadius:5,borderSkipped:false},
+    {label:'Absent', data:absent.length?absent:[0],  backgroundColor:'rgba(229,57,53,.75)',borderRadius:5,borderSkipped:false},
+    {label:'Leave',  data:leave.length?leave:[0],    backgroundColor:'rgba(245,166,35,.8)',borderRadius:5,borderSkipped:false},
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{font:{size:12},usePointStyle:true,padding:16}}},scales:{x:{grid:{display:false},ticks:{font:{size:12}}},y:{grid:{color:'#eaf0fa'},ticks:{font:{size:12}},beginAtZero:true}}}});
+}
+
+function quickApprove(id){Reqs.upd(id,{status:'approved',updatedAt:Date.now()});toast('Request approved ✅','success');buildDash();}
+function quickReject(id) {Reqs.upd(id,{status:'rejected',updatedAt:Date.now()});toast('Request rejected','warning');buildDash();}
+
+buildDash();
+</script>
+</body>
+</html>

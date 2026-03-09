@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMS — Approvals</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.tab-bar{display:flex;border-bottom:2px solid var(--border);padding:0 22px}
+.tab-btn{padding:11px 18px;font-size:13.5px;font-weight:600;color:var(--text-3);border-bottom:2px solid transparent;margin-bottom:-2px;cursor:pointer;background:none;font-family:var(--font-b);transition:all .18s}
+.tab-btn:hover{color:var(--blue)}.tab-btn.on{color:var(--navy);border-color:var(--navy)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar"></aside>
+  <div class="topbar"></div>
+  <main class="main fade-in">
+    <div class="page-hd">
+      <div class="page-hd-l"><div class="ph-title">Approvals</div><div class="ph-sub">Review and action employee requests</div></div>
+      <div class="page-hd-r"><button class="btn btn-success" onclick="approveAll()">✅ Approve All Pending</button></div>
+    </div>
+    <div class="g4 mb-20" id="appr-kpis"></div>
+    <div class="card">
+      <div class="tab-bar">
+        <button class="tab-btn on" onclick="switchTab('pending')">⏳ Pending</button>
+        <button class="tab-btn"    onclick="switchTab('approved')">✅ Approved</button>
+        <button class="tab-btn"    onclick="switchTab('rejected')">❌ Rejected</button>
+        <button class="tab-btn"    onclick="switchTab('all')">📋 All</button>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Employee</th><th>Type</th><th>From</th><th>To</th><th>Reason</th><th>Submitted</th><th>Status</th><th style="width:160px">Actions</th></tr></thead>
+          <tbody id="appr-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="app.js"></script>
+<script>
+if (!Auth.guard()) throw '';
+if (!Auth.adminOnly()) throw '';
+renderSidebar('approvals');
+renderTopbar('Approvals');
+let activeTab='pending';
+
+function render(){
+  const all=Reqs.all(), allU=[...Emps.all(),...Users.all()];
+  document.getElementById('appr-kpis').innerHTML=[
+    {l:'Total',v:all.length,c:'var(--blue)',p:'#e8f0ff',i:'📋'},
+    {l:'Pending',v:all.filter(r=>r.status==='pending').length,c:'var(--amber)',p:'var(--amber-pale)',i:'⏳'},
+    {l:'Approved',v:all.filter(r=>r.status==='approved').length,c:'var(--green)',p:'var(--green-pale)',i:'✅'},
+    {l:'Rejected',v:all.filter(r=>r.status==='rejected').length,c:'var(--red)',p:'var(--red-pale)',i:'❌'},
+  ].map(k=>`<div class="kpi-card" style="--kpi-color:${k.c};--kpi-pale:${k.p}"><div class="kpi-icon">${k.i}</div><div class="kpi-label">${k.l}</div><div class="kpi-value" style="font-size:26px">${k.v}</div></div>`).join('');
+  const filtered=all.filter(r=>activeTab==='all'||r.status===activeTab).sort((a,b)=>b.createdAt-a.createdAt);
+  document.getElementById('appr-tbody').innerHTML=filtered.length?filtered.map(r=>{
+    const p=allU.find(e=>e.id===r.empId);
+    return `<tr>
+      <td><div class="td-emp"><div class="td-ava">${p?.name?.charAt(0)||'?'}</div><div><div class="td-name">${p?.name||'Unknown'}</div><div class="td-code">${r.empId}</div></div></div></td>
+      <td><span class="badge b-violet" style="text-transform:capitalize">${r.type}</span></td>
+      <td>${r.fromDate?fmtDate(r.fromDate):'—'}</td>
+      <td>${r.toDate?fmtDate(r.toDate):'—'}</td>
+      <td style="max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-3)">${r.reason||'—'}</td>
+      <td>${fmtDate(new Date(r.createdAt).toISOString().split('T')[0])}</td>
+      <td><span class="badge ${statusBadge(r.status)}"><span class="badge-dot"></span>${r.status}</span></td>
+      <td>${r.status==='pending'?`<div style="display:flex;gap:6px"><button class="btn btn-success btn-xs" onclick="decide('${r.id}','approved')">✅ Approve</button><button class="btn btn-danger btn-xs" onclick="decide('${r.id}','rejected')">❌ Reject</button></div>`:`<span style="font-size:12px;color:var(--text-4)">Actioned</span>`}</td>
+    </tr>`;
+  }).join(''):`<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--text-4)">No requests</td></tr>`;
+}
+
+function switchTab(tab){
+  activeTab=tab;
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('on',['pending','approved','rejected','all'][i]===tab));
+  render();
+}
+
+function decide(id,status){
+  Reqs.upd(id,{status,updatedAt:Date.now()});
+  toast(status==='approved'?'Approved ✅':'Rejected',status==='approved'?'success':'warning');
+  render();
+}
+
+function approveAll(){
+  const pend=Reqs.all().filter(r=>r.status==='pending');
+  if(!pend.length) return toast('No pending requests','info');
+  confirm2(`Approve all ${pend.length} pending requests?`,()=>{
+    pend.forEach(r=>Reqs.upd(r.id,{status:'approved',updatedAt:Date.now()}));
+    toast(`${pend.length} requests approved ✅`,'success'); render();
+  });
+}
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMS — Requests</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.req-type-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}
+.req-type-card{border:2px solid var(--border);border-radius:var(--r);padding:14px;text-align:center;cursor:pointer;transition:all .18s;background:var(--surface)}
+.req-type-card:hover,.req-type-card.on{border-color:var(--blue);background:var(--blue-pale2)}
+.req-type-card.on{border-color:var(--navy);background:var(--blue-pale)}
+.rtc-ico{font-size:24px;margin-bottom:6px}
+.rtc-lbl{font-size:13px;font-weight:600;color:var(--text-2)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar"></aside>
+  <div class="topbar"></div>
+  <main class="main fade-in">
+    <div class="page-hd">
+      <div class="page-hd-l"><div class="ph-title">Requests</div><div class="ph-sub">Submit and track your requests</div></div>
+      <div class="page-hd-r"><button class="btn btn-primary" onclick="showModal('new-req-modal')">➕ New Request</button></div>
+    </div>
+    <div class="g3 mb-20" id="req-kpis"></div>
+    <div class="card">
+      <div class="card-hd">
+        <div class="card-hd-icon">📋</div>
+        <div class="card-title">My Requests</div>
+        <select class="inp" id="status-f" style="width:auto;padding:6px 32px 6px 10px;font-size:12.5px" onchange="renderReqs()">
+          <option value="">All Status</option>
+          <option value="pending">Pending</option>
+          <option value="approved">Approved</option>
+          <option value="rejected">Rejected</option>
+        </select>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Submitted</th><th>Status</th><th></th></tr></thead>
+          <tbody id="req-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- NEW REQUEST MODAL -->
+<div class="overlay" id="new-req-modal">
+  <div class="modal">
+    <div class="modal-hd"><div class="modal-hd-icon">📋</div><div class="modal-title">New Request</div><button class="modal-close" onclick="hideModal('new-req-modal')">✕</button></div>
+    <div class="modal-body">
+      <label class="form-label" style="margin-bottom:12px">Request Type <b style="color:var(--red)">*</b></label>
+      <div class="req-type-grid">
+        <div class="req-type-card on" onclick="selType(this,'leave')"><div class="rtc-ico">🏖️</div><div class="rtc-lbl">Leave</div></div>
+        <div class="req-type-card" onclick="selType(this,'half-day')"><div class="rtc-ico">🕐</div><div class="rtc-lbl">Half Day</div></div>
+        <div class="req-type-card" onclick="selType(this,'permission')"><div class="rtc-ico">🚪</div><div class="rtc-lbl">Permission</div></div>
+        <div class="req-type-card" onclick="selType(this,'work-issue')"><div class="rtc-ico">⚠️</div><div class="rtc-lbl">Work Issue</div></div>
+        <div class="req-type-card" onclick="selType(this,'wfh')"><div class="rtc-ico">🏠</div><div class="rtc-lbl">Work From Home</div></div>
+        <div class="req-type-card" onclick="selType(this,'other')"><div class="rtc-ico">📝</div><div class="rtc-lbl">Other</div></div>
+      </div>
+      <input type="hidden" id="req-type" value="leave">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">From Date <b style="color:var(--red)">*</b></label><input class="inp" id="req-from" type="date"></div>
+        <div class="form-group"><label class="form-label">To Date</label><input class="inp" id="req-to" type="date"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Reason <b style="color:var(--red)">*</b></label><textarea class="inp" id="req-reason" rows="3" placeholder="Describe your request…"></textarea></div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-secondary" onclick="hideModal('new-req-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitReq()">📤 Submit Request</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+if (!Auth.guard()) throw '';
+renderSidebar('requests');
+renderTopbar('Requests');
+const user=Auth.current();
+
+function renderReqs(){
+  const f=document.getElementById('status-f').value;
+  const all=user.role==='admin'?Reqs.all():Reqs.byEmp(user.id);
+  const filtered=[...all].filter(r=>!f||r.status===f).sort((a,b)=>b.createdAt-a.createdAt);
+  const allU=[...Emps.all(),...Users.all()];
+  document.getElementById('req-kpis').innerHTML=[
+    {l:'Total',v:all.length,c:'var(--blue)',p:'#e8f0ff',i:'📋'},
+    {l:'Pending',v:all.filter(r=>r.status==='pending').length,c:'var(--amber)',p:'var(--amber-pale)',i:'⏳'},
+    {l:'Approved',v:all.filter(r=>r.status==='approved').length,c:'var(--green)',p:'var(--green-pale)',i:'✅'},
+  ].map(k=>`<div class="kpi-card" style="--kpi-color:${k.c};--kpi-pale:${k.p}"><div class="kpi-icon">${k.i}</div><div class="kpi-label">${k.l}</div><div class="kpi-value" style="font-size:26px">${k.v}</div></div>`).join('');
+  document.getElementById('req-tbody').innerHTML=filtered.length?filtered.map(r=>{
+    const p=allU.find(e=>e.id===r.empId);
+    const days=r.toDate&&r.fromDate?Math.ceil((new Date(r.toDate)-new Date(r.fromDate))/86400000)+1:1;
+    return `<tr>
+      <td style="font-size:12px;color:var(--text-4)">#${r.id.slice(-6).toUpperCase()}</td>
+      <td><span class="badge b-violet" style="text-transform:capitalize">${r.type}</span></td>
+      <td>${r.fromDate?fmtDate(r.fromDate):'—'}</td>
+      <td>${r.toDate?fmtDate(r.toDate):'—'}</td>
+      <td style="font-weight:600">${days}</td>
+      <td style="max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-3)">${r.reason||'—'}</td>
+      <td>${fmtDate(new Date(r.createdAt).toISOString().split('T')[0])}</td>
+      <td><span class="badge ${statusBadge(r.status)}"><span class="badge-dot"></span>${r.status}</span></td>
+      <td>${r.status==='pending'?`<button class="btn btn-danger btn-xs" onclick="cancelReq('${r.id}')">✕ Cancel</button>`:''}</td>
+    </tr>`;
+  }).join(''):`<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text-4)">No requests found</td></tr>`;
+}
+
+function selType(el,type){
+  document.querySelectorAll('.req-type-card').forEach(c=>c.classList.remove('on'));
+  el.classList.add('on'); document.getElementById('req-type').value=type;
+}
+
+function submitReq(){
+  const type=document.getElementById('req-type').value,from=document.getElementById('req-from').value,reason=document.getElementById('req-reason').value.trim();
+  if(!from)   return toast('Select a from date','error');
+  if(!reason) return toast('Reason is required','error');
+  Reqs.add({id:uid(),empId:user.id,type,fromDate:from,toDate:document.getElementById('req-to').value||from,reason,status:'pending',createdAt:Date.now()});
+  toast('Request submitted 📤','success');
+  hideModal('new-req-modal');
+  document.getElementById('req-reason').value='';
+  document.getElementById('req-from').value='';
+  document.getElementById('req-to').value='';
+  renderReqs();
+}
+
+function cancelReq(id){confirm2('Cancel this request?',()=>{Reqs.del(id);toast('Request cancelled','warning');renderReqs();});}
+
+renderReqs();
+</script>
+</body>
+</html>

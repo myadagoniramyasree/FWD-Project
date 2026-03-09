@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMS — Employees</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar"></aside>
+  <div class="topbar"></div>
+  <main class="main fade-in">
+    <div class="page-hd">
+      <div class="page-hd-l">
+        <div class="ph-title">Employee List</div>
+        <div class="ph-sub" id="emp-sub">Loading…</div>
+      </div>
+      <div class="page-hd-r">
+        <button class="btn btn-secondary" id="view-org" onclick="switchView('org')">🌐 Org Chart</button>
+        <button class="btn btn-secondary" id="view-list" onclick="switchView('list')">📋 List View</button>
+        <button class="btn btn-primary" onclick="openAdd()">➕ Add New Employee</button>
+      </div>
+    </div>
+    <div class="card mb-20">
+      <div class="card-body" style="padding:16px 22px">
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+          <div class="search-wrap" style="flex:1;min-width:220px">
+            <span class="search-ico">🔍</span>
+            <input type="text" id="s-search" placeholder="Search by name or #code…" oninput="renderList()">
+          </div>
+          <select class="inp" id="s-dept" style="width:auto" onchange="renderList()"><option value="">All Departments</option></select>
+          <select class="inp" id="s-desig" style="width:auto" onchange="renderList()">
+            <option value="">All Designations</option>
+            <option>Technician</option><option>Executive</option><option>Intern</option>
+            <option>Trainee</option><option>Manager</option><option>Incharge</option>
+          </select>
+          <select class="inp" id="s-pp" style="width:auto" onchange="renderList()">
+            <option value="25">25/page</option><option value="50">50/page</option><option value="10">10/page</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div id="list-view">
+      <div class="card">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Code</th><th>Name</th><th>Email</th><th>Department</th><th>Designation</th><th>Location</th><th>Join Date</th><th>Actions</th></tr></thead>
+            <tbody id="emp-tbody"></tbody>
+          </table>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-top:1px solid var(--border-2);font-size:12.5px;color:var(--text-3)">
+          <span id="pg-info"></span>
+          <div id="pg-btns" style="display:flex;gap:4px"></div>
+        </div>
+      </div>
+    </div>
+    <div id="org-view" style="display:none">
+      <div class="card">
+        <div class="card-hd"><div class="card-hd-icon">🌐</div><div class="card-title">Organisation Chart</div></div>
+        <div class="card-body" id="org-content"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ADD/EDIT MODAL -->
+<div class="overlay" id="emp-modal">
+  <div class="modal modal-xl">
+    <div class="modal-hd">
+      <div class="modal-hd-icon">👤</div>
+      <div class="modal-title" id="modal-ttl">Add New Employee</div>
+      <button class="modal-close" onclick="hideModal('emp-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="text-align:center;margin-bottom:22px">
+        <div id="m-avatar" style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--cyan));display:flex;align-items:center;justify-content:center;font-family:var(--font-h);font-size:26px;font-weight:800;color:white;margin:0 auto 8px"></div>
+        <div id="m-code-preview" style="font-size:12px;color:var(--text-3)">Code will be auto-generated</div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">First Name <b>*</b></label><input class="inp" id="m-fname" placeholder="e.g. Ravi" oninput="updatePreview()"></div>
+        <div class="form-group"><label class="form-label">Last Name <b>*</b></label><input class="inp" id="m-lname" placeholder="e.g. Kumar"></div>
+        <div class="form-group"><label class="form-label">Official Email <b>*</b></label><input class="inp" id="m-email" type="email" placeholder="name@gmail.com"></div>
+        <div class="form-group"><label class="form-label">Phone</label><input class="inp" id="m-phone" placeholder="9XXXXXXXXX"></div>
+        <div class="form-group"><label class="form-label">Department <b>*</b></label><input class="inp" id="m-dept" placeholder="e.g. IT, HR, Medical"></div>
+        <div class="form-group"><label class="form-label">Designation <b>*</b></label>
+          <select class="inp" id="m-desig" onchange="updatePreview()">
+            <option value="">Select Designation</option>
+            <option>Technician</option><option>Executive</option><option>Intern</option>
+            <option>Trainee</option><option>Manager</option><option>Incharge</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">Monthly Salary ₹ <b>*</b></label><input class="inp" id="m-sal" type="number" placeholder="e.g. 25000"></div>
+        <div class="form-group"><label class="form-label">Location</label><input class="inp" id="m-loc" placeholder="e.g. Hyderabad"></div>
+        <div class="form-group"><label class="form-label">Date of Birth</label><input class="inp" id="m-dob" type="date"></div>
+        <div class="form-group"><label class="form-label">Gender</label><select class="inp" id="m-gender"><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select></div>
+        <div class="form-group"><label class="form-label">Joining Date</label><input class="inp" id="m-join" type="date"></div>
+        <div class="form-group"><label class="form-label">Marital Status</label><select class="inp" id="m-marital"><option value="">Select</option><option>Single</option><option>Married</option></select></div>
+        <div class="form-group form-full"><label class="form-label">Address</label><textarea class="inp" id="m-addr" rows="2" placeholder="Full address…"></textarea></div>
+        <div class="form-group"><label class="form-label">Father / Spouse Name</label><input class="inp" id="m-father"></div>
+        <div class="form-group" id="pwd-row"><label class="form-label">Login Password</label><input class="inp" id="m-pwd" type="password" placeholder="Set login password"></div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-secondary" onclick="hideModal('emp-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEmp()">💾 Save Employee</button>
+    </div>
+  </div>
+</div>
+
+<!-- VIEW MODAL -->
+<div class="overlay" id="view-modal">
+  <div class="modal modal-xl">
+    <div class="modal-hd">
+      <div class="modal-hd-icon">👤</div>
+      <div class="modal-title">Employee Details</div>
+      <button class="modal-close" onclick="hideModal('view-modal')">✕</button>
+    </div>
+    <div class="modal-body" id="view-body"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+if (!Auth.guard()) throw '';
+renderSidebar('employees');
+renderTopbar('Employee List');
+let editId=null, curPage=1;
+
+function populateFilters(){
+  const depts=[...new Set(Emps.all().map(e=>e.department).filter(Boolean))];
+  document.getElementById('s-dept').innerHTML='<option value="">All Departments</option>'+depts.map(d=>`<option>${d}</option>`).join('');
+}
+
+function renderList(){
+  const q=document.getElementById('s-search').value.toLowerCase();
+  const dep=document.getElementById('s-dept').value;
+  const des=document.getElementById('s-desig').value;
+  const pp=parseInt(document.getElementById('s-pp').value)||25;
+  const all=Emps.all().filter(e=>{
+    const ms=!q||e.name.toLowerCase().includes(q)||e.id.toLowerCase().includes(q);
+    const md=!dep||e.department===dep;
+    const mds=!des||e.designation===des;
+    return ms&&md&&mds;
+  });
+  document.getElementById('emp-sub').textContent=`${all.length} employee${all.length!==1?'s':''} found`;
+  const total=Math.ceil(all.length/pp)||1;
+  if(curPage>total) curPage=1;
+  const slice=all.slice((curPage-1)*pp,curPage*pp);
+  document.getElementById('emp-tbody').innerHTML=slice.length?slice.map((e,i)=>`
+    <tr>
+      <td style="color:var(--text-4);font-size:12.5px">${(curPage-1)*pp+i+1}</td>
+      <td><span class="badge b-blue">${e.id}</span></td>
+      <td><div class="td-emp"><div class="td-ava">${e.name.charAt(0)}</div><div><div class="td-name">${e.name}</div><div class="td-code">${e.phone||''}</div></div></div></td>
+      <td style="color:var(--text-3)">${e.email||'—'}</td>
+      <td>${e.department||'—'}</td>
+      <td><span class="badge ${desigBadge(e.designation)}">${e.designation||'—'}</span></td>
+      <td>${e.location||'—'}</td>
+      <td>${fmtDate(e.joinDate)}</td>
+      <td><div style="display:flex;gap:5px">
+        <button class="btn btn-secondary btn-xs" onclick="viewEmp('${e.id}')">👁</button>
+        <button class="btn btn-secondary btn-xs" onclick="editEmp('${e.id}')">✏️</button>
+        <button class="btn btn-danger btn-xs" onclick="delEmp('${e.id}')">🗑</button>
+      </div></td>
+    </tr>`).join(''):`<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text-4)">No employees found</td></tr>`;
+  document.getElementById('pg-info').textContent=all.length?`Showing ${(curPage-1)*pp+1}–${Math.min(curPage*pp,all.length)} of ${all.length}`:'';
+  const pgBtns=document.getElementById('pg-btns'); pgBtns.innerHTML='';
+  for(let p=1;p<=total;p++){const b=document.createElement('button');b.textContent=p;b.onclick=()=>{curPage=p;renderList();};b.style.cssText=`padding:5px 10px;border-radius:5px;font-size:12.5px;font-weight:600;border:1.5px solid var(--border);background:${p===curPage?'var(--navy)':'var(--off-white)'};color:${p===curPage?'white':'var(--text-3)'};cursor:pointer`;pgBtns.appendChild(b);}
+}
+
+function switchView(v){
+  document.getElementById('list-view').style.display=v==='list'?'':'none';
+  document.getElementById('org-view').style.display=v==='org'?'':'none';
+  if(v==='org') renderOrg();
+}
+
+function renderOrg(){
+  const byD={};
+  Emps.all().forEach(e=>{(byD[e.designation]=byD[e.designation]||[]).push(e);});
+  const order=['Manager','Incharge','Executive','Technician','Trainee','Intern'];
+  document.getElementById('org-content').innerHTML=order.filter(d=>byD[d]).map(d=>`
+    <div style="margin-bottom:24px">
+      <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--text-4);margin-bottom:12px">${d} — ${byD[d].length}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">
+        ${byD[d].map(e=>`
+          <div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border:1.5px solid var(--border);border-radius:10px;background:${d==='Manager'?'var(--blue-pale2)':'var(--off-white)'}">
+            <div class="td-ava" style="width:36px;height:36px">${e.name.charAt(0)}</div>
+            <div><div style="font-size:13px;font-weight:600">${e.name.split(' ')[0]}</div><div style="font-size:11.5px;color:var(--text-4)">${e.id}</div></div>
+          </div>`).join('')}
+      </div>
+    </div>`).join('')||'<div class="empty"><div class="e-ico">🌐</div><p>No employees</p></div>';
+}
+
+function updatePreview(){
+  const fn=document.getElementById('m-fname').value;
+  const des=document.getElementById('m-desig').value;
+  document.getElementById('m-avatar').textContent=fn?fn.charAt(0).toUpperCase():'?';
+  if(!editId&&des) document.getElementById('m-code-preview').textContent='🏷 Code: '+Emps.genCode(des);
+}
+
+function openAdd(){
+  editId=null;
+  document.getElementById('modal-ttl').textContent='Add New Employee';
+  ['m-fname','m-lname','m-email','m-phone','m-dept','m-sal','m-loc','m-dob','m-join','m-addr','m-father','m-pwd'].forEach(id=>document.getElementById(id).value='');
+  ['m-desig','m-gender','m-marital'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('m-avatar').textContent='?';
+  document.getElementById('m-code-preview').textContent='Code will be auto-generated';
+  document.getElementById('pwd-row').style.display='';
+  showModal('emp-modal');
+}
+
+function editEmp(id){
+  const e=Emps.find(id); if(!e) return;
+  editId=id;
+  document.getElementById('modal-ttl').textContent='Edit Employee';
+  const parts=e.name.split(' ');
+  document.getElementById('m-fname').value=parts[0]||'';
+  document.getElementById('m-lname').value=parts.slice(1).join(' ')||'';
+  document.getElementById('m-email').value=e.email||'';
+  document.getElementById('m-phone').value=e.phone||'';
+  document.getElementById('m-dept').value=e.department||'';
+  document.getElementById('m-desig').value=e.designation||'';
+  document.getElementById('m-sal').value=e.monthlySalary||'';
+  document.getElementById('m-loc').value=e.location||'';
+  document.getElementById('m-dob').value=e.dob||'';
+  document.getElementById('m-gender').value=e.gender||'';
+  document.getElementById('m-join').value=e.joinDate||'';
+  document.getElementById('m-marital').value=e.marital||'';
+  document.getElementById('m-addr').value=e.address||'';
+  document.getElementById('m-father').value=e.father||'';
+  document.getElementById('m-avatar').textContent=e.name.charAt(0);
+  document.getElementById('m-code-preview').textContent='🏷 Code: '+e.id;
+  document.getElementById('pwd-row').style.display='none';
+  showModal('emp-modal');
+}
+
+function saveEmp(){
+  const fn=document.getElementById('m-fname').value.trim();
+  const ln=document.getElementById('m-lname').value.trim();
+  const dep=document.getElementById('m-dept').value.trim();
+  const des=document.getElementById('m-desig').value;
+  const sal=parseFloat(document.getElementById('m-sal').value);
+  if(!fn||!ln) return toast('First and last name required','error');
+  if(!dep)     return toast('Department required','error');
+  if(!des)     return toast('Designation required','error');
+  if(!sal||sal<=0) return toast('Valid salary required','error');
+  const data={name:fn+' '+ln,email:document.getElementById('m-email').value.trim(),phone:document.getElementById('m-phone').value.trim(),department:dep,designation:des,monthlySalary:sal,location:document.getElementById('m-loc').value.trim(),dob:document.getElementById('m-dob').value,gender:document.getElementById('m-gender').value,joinDate:document.getElementById('m-join').value,marital:document.getElementById('m-marital').value,address:document.getElementById('m-addr').value.trim(),father:document.getElementById('m-father').value.trim()};
+  if(editId){Emps.upd(editId,data);Users.upd(editId,data);toast('Employee updated ✅','success');}
+  else{const id=Emps.genCode(des);Emps.add({id,...data});const pwd=document.getElementById('m-pwd').value||'emp123';Users.add({id,...data,role:'employee',password:pwd});toast(`Employee added! Code: ${id} 🎉`,'success');}
+  hideModal('emp-modal'); populateFilters(); renderList();
+}
+
+function viewEmp(id){
+  const e=Emps.find(id); if(!e) return;
+  const att=Att.byEmp(id);
+  const p=att.reduce((s,a)=>s+a.presentDays,0);
+  const w=att.reduce((s,a)=>s+a.workingDays,0);
+  const pct=w?Math.round(p/w*100):0;
+  document.getElementById('view-body').innerHTML=`
+    <div style="display:grid;grid-template-columns:200px 1fr;gap:24px">
+      <div style="text-align:center">
+        <div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--cyan));display:flex;align-items:center;justify-content:center;font-family:var(--font-h);font-size:30px;font-weight:800;color:white;margin:0 auto 12px">${e.name.charAt(0)}</div>
+        <div style="font-family:var(--font-h);font-size:16px;font-weight:700">${e.name}</div>
+        <div style="margin:6px 0"><span class="badge ${desigBadge(e.designation)}">${e.designation||'—'}</span></div>
+        <div style="font-size:12.5px;color:var(--text-3)">Code: <strong style="color:var(--blue)">${e.id}</strong></div>
+        <div class="divider"></div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-2);font-size:12.5px"><span style="color:var(--text-3)">Attendance</span><strong style="color:${pct>=80?'var(--green)':'var(--red)'}">${pct}%</strong></div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;font-size:12.5px"><span style="color:var(--text-3)">Records</span><strong>${att.length} months</strong></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0">
+        ${[['Department',e.department||'—'],['Location',e.location||'—'],['Email',e.email||'—'],['Phone',e.phone||'—'],['Date of Birth',fmtDate(e.dob)],['Gender',e.gender||'—'],['Join Date',fmtDate(e.joinDate)],['Marital',e.marital||'—'],['Monthly Salary',e.monthlySalary?'₹'+e.monthlySalary.toLocaleString():'—'],['Father/Spouse',e.father||'—']].map(([l,v])=>`
+          <div style="padding:12px 0;border-bottom:1px solid var(--border-2)">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-4);margin-bottom:4px">${l}</div>
+            <div style="font-size:14px;font-weight:600;color:var(--text)">${v}</div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  showModal('view-modal');
+}
+
+function delEmp(id){
+  const e=Emps.find(id);
+  confirm2(`Delete "${e?.name}"? All attendance records will also be removed.`,()=>{
+    Emps.del(id); Users.save(Users.all().filter(u=>u.id!==id));
+    toast('Employee deleted','warning'); populateFilters(); renderList();
+  });
+}
+
+populateFilters(); renderList();
+</script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMS — Leave</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar"></aside>
+  <div class="topbar"></div>
+  <main class="main fade-in">
+    <div class="page-hd">
+      <div class="page-hd-l"><div class="ph-title">Leave Management</div><div class="ph-sub">Apply and track your leave</div></div>
+      <div class="page-hd-r"><button class="btn btn-primary" onclick="showModal('leave-modal')">➕ Apply Leave</button></div>
+    </div>
+    <div class="g4 mb-20" id="leave-kpis"></div>
+    <div class="card">
+      <div class="card-hd"><div class="card-hd-icon">🏖️</div><div class="card-title">Leave History</div></div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Applied On</th><th>Status</th></tr></thead>
+          <tbody id="leave-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="overlay" id="leave-modal">
+  <div class="modal modal-sm">
+    <div class="modal-hd"><div class="modal-hd-icon">🏖️</div><div class="modal-title">Apply for Leave</div><button class="modal-close" onclick="hideModal('leave-modal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label class="form-label">Leave Type <b style="color:var(--red)">*</b></label>
+        <select class="inp" id="l-type"><option value="leave">Casual Leave</option><option value="sick">Sick Leave</option><option value="earned">Earned Leave</option><option value="half-day">Half Day</option></select>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">From <b style="color:var(--red)">*</b></label><input class="inp" id="l-from" type="date" oninput="calcDays()"></div>
+        <div class="form-group"><label class="form-label">To <b style="color:var(--red)">*</b></label><input class="inp" id="l-to" type="date" oninput="calcDays()"></div>
+      </div>
+      <div id="days-chip" style="display:none;margin-bottom:14px"></div>
+      <div class="form-group"><label class="form-label">Reason <b style="color:var(--red)">*</b></label><textarea class="inp" id="l-reason" rows="3" placeholder="Please describe…"></textarea></div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-secondary" onclick="hideModal('leave-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="applyLeave()">📤 Submit</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+if (!Auth.guard()) throw '';
+renderSidebar('leave');
+renderTopbar('Leave Management');
+const user=Auth.current();
+
+function render(){
+  const mine=Reqs.all().filter(r=>r.empId===user.id&&['leave','sick','earned','half-day'].includes(r.type));
+  const approved=mine.filter(r=>r.status==='approved');
+  const used=approved.reduce((s,r)=>{return s+(r.toDate&&r.fromDate?Math.ceil((new Date(r.toDate)-new Date(r.fromDate))/86400000)+1:1);},0);
+  const pend=mine.filter(r=>r.status==='pending').length;
+  const avail=Math.max(0,24-used);
+  document.getElementById('leave-kpis').innerHTML=[
+    {l:'Total Allowance',v:24,c:'var(--blue)',p:'#e8f0ff',i:'📅'},
+    {l:'Available',v:avail,c:'var(--green)',p:'var(--green-pale)',i:'✅'},
+    {l:'Used',v:used,c:'var(--amber)',p:'var(--amber-pale)',i:'📋'},
+    {l:'Pending',v:pend,c:'var(--red)',p:'var(--red-pale)',i:'⏳'},
+  ].map(k=>`<div class="kpi-card" style="--kpi-color:${k.c};--kpi-pale:${k.p}"><div class="kpi-icon">${k.i}</div><div class="kpi-label">${k.l}</div><div class="kpi-value" style="font-size:26px">${k.v}</div></div>`).join('');
+  document.getElementById('leave-tbody').innerHTML=mine.length?[...mine].sort((a,b)=>b.createdAt-a.createdAt).map(r=>{
+    const days=r.toDate&&r.fromDate?Math.ceil((new Date(r.toDate)-new Date(r.fromDate))/86400000)+1:1;
+    return `<tr>
+      <td><span class="badge b-violet" style="text-transform:capitalize">${r.type}</span></td>
+      <td>${r.fromDate?fmtDate(r.fromDate):'—'}</td>
+      <td>${r.toDate?fmtDate(r.toDate):'—'}</td>
+      <td style="font-weight:600">${days}</td>
+      <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-3)">${r.reason}</td>
+      <td>${fmtDate(new Date(r.createdAt).toISOString().split('T')[0])}</td>
+      <td><span class="badge ${statusBadge(r.status)}"><span class="badge-dot"></span>${r.status}</span></td>
+    </tr>`;
+  }).join(''):`<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-4)">No leave requests yet</td></tr>`;
+}
+
+function calcDays(){
+  const from=document.getElementById('l-from').value,to=document.getElementById('l-to').value,chip=document.getElementById('days-chip');
+  if(from&&to){const d=Math.ceil((new Date(to)-new Date(from))/86400000)+1;chip.style.display='block';chip.innerHTML=`<span class="chip on">📆 ${d} day${d!==1?'s':''} selected</span>`;}
+  else chip.style.display='none';
+}
+
+function applyLeave(){
+  const type=document.getElementById('l-type').value,from=document.getElementById('l-from').value,to=document.getElementById('l-to').value,reason=document.getElementById('l-reason').value.trim();
+  if(!from||!to) return toast('Select dates','error');
+  if(!reason)    return toast('Reason required','error');
+  Reqs.add({id:uid(),empId:user.id,type,fromDate:from,toDate:to,reason,status:'pending',createdAt:Date.now()});
+  toast('Leave request submitted 📤','success');
+  hideModal('leave-modal');
+  ['l-reason','l-from','l-to'].forEach(id=>document.getElementById(id).value='');
+  render();
+}
+
+render();
+</script>
+</body>
+</html>

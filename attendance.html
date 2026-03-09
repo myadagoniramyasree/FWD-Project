@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMS — Attendance</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+.tab-bar{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:22px}
+.tab-btn{padding:11px 20px;font-size:13.5px;font-weight:600;color:var(--text-3);border-bottom:2px solid transparent;margin-bottom:-2px;cursor:pointer;background:none;transition:all .18s;font-family:var(--font-b)}
+.tab-btn:hover{color:var(--blue)}.tab-btn.on{color:var(--navy);border-color:var(--navy)}
+.tab-pane{display:none}.tab-pane.on{display:block}
+.month-strip{display:flex;flex-wrap:wrap;gap:8px;padding:16px 22px;border-bottom:1px solid var(--border-2)}
+.sal-hero{background:linear-gradient(135deg,var(--navy) 0%,var(--navy3,#162d55) 50%,#0052cc 100%);border-radius:var(--r-lg);padding:28px 32px;margin-bottom:18px;color:white;position:relative;overflow:hidden}
+.sal-hero::after{content:'';position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.05);pointer-events:none}
+.sal-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}
+.sal-box{background:rgba(255,255,255,.1);border-radius:var(--r);padding:14px;backdrop-filter:blur(4px)}
+.sal-box .sv{font-family:var(--font-h);font-size:22px;font-weight:800}
+.sal-box .sl{font-size:12px;opacity:.75;margin-top:3px}
+.att-row{display:grid;grid-template-columns:2fr 80px 80px 80px 120px 80px;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--border-2)}
+.att-row:last-child{border-bottom:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar"></aside>
+  <div class="topbar"></div>
+  <main class="main fade-in">
+    <div class="page-hd">
+      <div class="page-hd-l"><div class="ph-title">Attendance</div><div class="ph-sub">Track attendance and calculate payroll</div></div>
+      <div class="page-hd-r"><button class="btn btn-primary" onclick="showModal('mark-modal')">📅 Mark Attendance</button></div>
+    </div>
+    <div class="g4 mb-20" id="att-kpis"></div>
+    <div class="card mb-16"><div class="month-strip" id="month-strip"></div></div>
+    <div class="card">
+      <div class="tab-bar" style="padding:0 22px;margin-bottom:0">
+        <button class="tab-btn on" onclick="switchTab('records')">📅 Attendance Records</button>
+        <button class="tab-btn"    onclick="switchTab('salary')">💰 Salary Calculator</button>
+        <button class="tab-btn"    onclick="switchTab('chart')">📊 Analytics</button>
+      </div>
+      <div class="tab-pane on" id="tab-records">
+        <div style="padding:16px 22px;border-bottom:1px solid var(--border-2)">
+          <div class="search-wrap" style="max-width:300px"><span class="search-ico">🔍</span><input type="text" id="att-search" placeholder="Search employee…" oninput="renderRecords()"></div>
+        </div>
+        <div style="padding:4px 22px 22px" id="att-records"></div>
+      </div>
+      <div class="tab-pane" id="tab-salary">
+        <div class="card-body">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
+            <div class="form-group" style="margin:0"><label class="form-label">Select Employee</label><select class="inp" id="sal-emp" onchange="renderSalary()"><option value="">— Choose —</option></select></div>
+            <div class="form-group" style="margin:0"><label class="form-label">Select Month</label><select class="inp" id="sal-mo" onchange="renderSalary()"></select></div>
+          </div>
+          <div id="sal-result"></div>
+        </div>
+      </div>
+      <div class="tab-pane" id="tab-chart">
+        <div class="card-body">
+          <div style="margin-bottom:18px"><select class="inp" id="chart-emp" style="width:auto" onchange="renderAttChart()"><option value="">All Employees</option></select></div>
+          <div style="height:300px;position:relative"><canvas id="att-chart"></canvas></div>
+          <div style="display:flex;gap:20px;justify-content:center;margin-top:16px">
+            <div style="display:flex;align-items:center;gap:6px;font-size:12.5px"><div style="width:11px;height:11px;border-radius:3px;background:rgba(0,102,255,.82)"></div>Present</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:12.5px"><div style="width:11px;height:11px;border-radius:3px;background:rgba(229,57,53,.75)"></div>Absent</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:12.5px"><div style="width:11px;height:11px;border-radius:3px;background:rgba(245,166,35,.8)"></div>Leave</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MARK MODAL -->
+<div class="overlay" id="mark-modal">
+  <div class="modal modal-sm">
+    <div class="modal-hd"><div class="modal-hd-icon">📅</div><div class="modal-title">Mark Attendance</div><button class="modal-close" onclick="hideModal('mark-modal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label class="form-label">Employee <b>*</b></label><select class="inp" id="mk-emp" onchange="mkPreview()"></select></div>
+      <div class="form-group"><label class="form-label">Month <b>*</b></label><select class="inp" id="mk-mo"></select></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Working Days <b>*</b></label><input class="inp" id="mk-wd" type="number" min="1" max="31" placeholder="26" oninput="mkPreview()"></div>
+        <div class="form-group"><label class="form-label">Present Days <b>*</b></label><input class="inp" id="mk-pd" type="number" min="0" max="31" placeholder="24" oninput="mkPreview()"></div>
+      </div>
+      <div id="mk-preview" style="display:none;background:var(--blue-pale2);border:1.5px solid var(--blue-pale);border-radius:var(--r-sm);padding:12px 14px">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--blue);margin-bottom:4px">Salary Preview</div>
+        <div id="mk-preview-val" style="font-family:var(--font-h);font-size:19px;font-weight:800;color:var(--navy)"></div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-secondary" onclick="hideModal('mark-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveAtt()">💾 Save Attendance</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+if (!Auth.guard()) throw '';
+renderSidebar('attendance');
+renderTopbar('Attendance');
+const user=Auth.current();
+let selMo=nowMonth(), attChart=null;
+
+function buildKpis(){
+  const recs=Att.byMonth(selMo), emps=Emps.all();
+  const p=recs.reduce((s,r)=>s+r.presentDays,0), w=recs.reduce((s,r)=>s+r.workingDays,0);
+  const avg=w?Math.round(p/w*100):0;
+  const payroll=recs.reduce((s,r)=>{const e=emps.find(e=>e.id===r.empId);return s+(e?Att.salary(e,r):0);},0);
+  document.getElementById('att-kpis').innerHTML=[
+    {label:'Records This Month',val:recs.length,icon:'📅',color:'var(--blue)',pale:'#e8f0ff'},
+    {label:'Avg Attendance',val:avg+'%',icon:'📈',color:'var(--green)',pale:'var(--green-pale)'},
+    {label:'Total Present Days',val:p,icon:'✅',color:'var(--violet)',pale:'var(--violet-pale)'},
+    {label:'Total Payroll',val:'₹'+payroll.toLocaleString(),icon:'💰',color:'var(--amber)',pale:'var(--amber-pale)'},
+  ].map(k=>`<div class="kpi-card" style="--kpi-color:${k.color};--kpi-pale:${k.pale}"><div class="kpi-icon">${k.icon}</div><div class="kpi-label">${k.label}</div><div class="kpi-value" style="font-size:24px">${k.val}</div></div>`).join('');
+}
+
+function buildMonthStrip(){
+  document.getElementById('month-strip').innerHTML=allMonths().map(m=>`<div class="chip ${m===selMo?'on':''}" onclick="selectMo('${m}')">${m}</div>`).join('');
+}
+
+function selectMo(m){selMo=m;buildMonthStrip();buildKpis();renderRecords();}
+
+function renderRecords(){
+  const q=document.getElementById('att-search').value.toLowerCase();
+  const emps=(user.role==='admin'?Emps.all():Emps.all().filter(e=>e.id===user.id)).filter(e=>!q||e.name.toLowerCase().includes(q)||e.id.toLowerCase().includes(q));
+  document.getElementById('att-records').innerHTML=emps.length?`
+    <div class="att-row" style="border-bottom:2px solid var(--border);padding-bottom:10px;margin-bottom:4px">
+      ${['Employee','Working','Present','Absent','Attendance %','Action'].map(l=>`<div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--text-4)">${l}</div>`).join('')}
+    </div>
+    ${emps.map(e=>{
+      const r=Att.find(e.id,selMo),pr=r?r.presentDays:0,wd=r?r.workingDays:26,ab=r?Math.max(0,wd-pr):0,pct=wd?Math.round(pr/wd*100):0,clr=pct>=90?'var(--green)':pct>=75?'var(--amber)':'var(--red)';
+      return `<div class="att-row">
+        <div class="td-emp"><div class="td-ava">${e.name.charAt(0)}</div><div><div class="td-name">${e.name}</div><div class="td-code">${e.id}</div></div></div>
+        <div style="font-weight:600">${wd}</div>
+        <div style="font-weight:700;color:var(--green)">${pr}</div>
+        <div style="font-weight:700;color:${r?'var(--red)':'var(--text-4)'}">${r?ab:'—'}</div>
+        <div>${r?`<div style="display:flex;align-items:center;gap:8px"><div class="progress" style="flex:1;min-width:60px"><div class="progress-bar" style="width:${pct}%;background:${clr}"></div></div><span style="font-weight:700;color:${clr};font-size:13px;white-space:nowrap">${pct}%</span></div>`:`<span style="font-size:12px;color:var(--text-4)">Not marked</span>`}</div>
+        <div>${r?`<button class="btn btn-secondary btn-xs" onclick="prefillMark('${e.id}')">✏️ Edit</button>`:`<button class="btn btn-primary btn-xs" onclick="prefillMark('${e.id}')">📅 Mark</button>`}</div>
+      </div>`;}).join('')}`:'<div class="empty"><div class="e-ico">📅</div><p>No employees found</p></div>';
+}
+
+function prefillMark(empId){
+  populateMkModal();
+  document.getElementById('mk-emp').value=empId;
+  const r=Att.find(empId,selMo);
+  document.getElementById('mk-wd').value=r?r.workingDays:'';
+  document.getElementById('mk-pd').value=r?r.presentDays:'';
+  mkPreview(); showModal('mark-modal');
+}
+
+function populateMkModal(){
+  document.getElementById('mk-emp').innerHTML='<option value="">Select Employee</option>'+Emps.all().map(e=>`<option value="${e.id}">${e.name} (${e.id})</option>`).join('');
+  document.getElementById('mk-mo').innerHTML=allMonths().map(m=>`<option value="${m}" ${m===selMo?'selected':''}>${m}</option>`).join('');
+}
+
+function mkPreview(){
+  const empId=document.getElementById('mk-emp').value,wd=parseInt(document.getElementById('mk-wd').value),pd=parseInt(document.getElementById('mk-pd').value),emp=Emps.find(empId),prev=document.getElementById('mk-preview');
+  if(emp&&wd>0&&pd>=0){const earned=Att.salary(emp,{workingDays:wd,presentDays:pd});prev.style.display='block';document.getElementById('mk-preview-val').textContent=`Earned Salary: ₹${earned.toLocaleString()} / ₹${emp.monthlySalary?.toLocaleString()} (${Math.round(pd/wd*100)}%)`;}
+  else prev.style.display='none';
+}
+
+function saveAtt(){
+  const empId=document.getElementById('mk-emp').value,mo=document.getElementById('mk-mo').value,wd=parseInt(document.getElementById('mk-wd').value),pd=parseInt(document.getElementById('mk-pd').value);
+  if(!empId) return toast('Select employee','error');
+  if(!wd||wd<1) return toast('Enter working days','error');
+  if(isNaN(pd)||pd<0) return toast('Enter present days','error');
+  if(pd>wd) return toast('Present days > working days','error');
+  const existing=Att.find(empId,mo);
+  if(existing){Att.upd(existing.id,{workingDays:wd,presentDays:pd});toast('Attendance updated ✅','success');}
+  else{Att.add({id:uid(),empId,month:mo,workingDays:wd,presentDays:pd,ts:Date.now()});toast('Attendance marked ✅','success');}
+  hideModal('mark-modal'); buildKpis(); renderRecords();
+}
+
+function populateSalaryTab(){
+  document.getElementById('sal-emp').innerHTML='<option value="">— Choose Employee —</option>'+Emps.all().map(e=>`<option value="${e.id}">${e.name} (${e.id})</option>`).join('');
+  document.getElementById('sal-mo').innerHTML=allMonths().map(m=>`<option value="${m}">${m}</option>`).join('');
+  document.getElementById('chart-emp').innerHTML='<option value="">All Employees</option>'+Emps.all().map(e=>`<option value="${e.id}">${e.name}</option>`).join('');
+}
+
+function renderSalary(){
+  const empId=document.getElementById('sal-emp').value,mo=document.getElementById('sal-mo').value;
+  if(!empId){document.getElementById('sal-result').innerHTML='<div class="empty"><div class="e-ico">💰</div><p>Select an employee above</p></div>';return;}
+  const emp=Emps.find(empId),rec=Att.find(empId,mo);
+  if(!emp) return;
+  if(!rec){document.getElementById('sal-result').innerHTML=`<div class="empty"><div class="e-ico">📅</div><p>No attendance record for ${mo}. Mark attendance first.</p></div>`;return;}
+  const earned=Att.salary(emp,rec),perDay=Math.round(emp.monthlySalary/rec.workingDays),absent=rec.workingDays-rec.presentDays,deduct=emp.monthlySalary-earned,pct=Math.round(rec.presentDays/rec.workingDays*100);
+  document.getElementById('sal-result').innerHTML=`
+    <div class="sal-hero">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;opacity:.7;margin-bottom:6px">Salary Slip — ${mo}</div>
+          <div style="font-family:var(--font-h);font-size:22px;font-weight:800">${emp.name}</div>
+          <div style="font-size:13px;opacity:.75;margin-top:4px">${emp.designation} · ${emp.department}</div>
+        </div>
+        <div style="text-align:right"><div style="font-size:11px;opacity:.6;margin-bottom:2px">Employee Code</div><div style="font-family:var(--font-h);font-size:18px;font-weight:800">${emp.id}</div></div>
+      </div>
+      <div class="sal-grid">
+        <div class="sal-box"><div class="sv">₹${emp.monthlySalary.toLocaleString()}</div><div class="sl">Base Salary</div></div>
+        <div class="sal-box"><div class="sv">₹${earned.toLocaleString()}</div><div class="sl">Earned Salary</div></div>
+        <div class="sal-box"><div class="sv">₹${deduct.toLocaleString()}</div><div class="sl">Deduction</div></div>
+      </div>
+    </div>
+    <div class="card" style="border:1px solid var(--border)">
+      <div class="card-body">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0">
+          ${[['Working Days',rec.workingDays],['Present Days',rec.presentDays],['Absent Days',absent],['Attendance %',pct+'%'],['Per Day Salary','₹'+perDay.toLocaleString()],['Deduction','₹'+deduct.toLocaleString()]].map(([l,v])=>`<div style="padding:12px 0;border-bottom:1px solid var(--border-2)"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-4);margin-bottom:4px">${l}</div><div style="font-size:14px;font-weight:600;color:var(--text)">${v}</div></div>`).join('')}
+        </div>
+        <div class="divider"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-family:var(--font-h);font-size:17px;font-weight:700">Net Payable</div>
+          <div style="font-family:var(--font-h);font-size:30px;font-weight:800;color:var(--blue)">₹${earned.toLocaleString()}</div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderAttChart(){
+  const empF=document.getElementById('chart-emp').value,all=Att.all(),mos=[...new Set(all.map(a=>a.month))].sort();
+  if(!mos.length) return;
+  const present=[],absent=[],leave=[];
+  mos.forEach(m=>{
+    const recs=empF?all.filter(a=>a.empId===empF&&a.month===m):all.filter(a=>a.month===m);
+    const p=recs.reduce((s,r)=>s+r.presentDays,0),w=recs.reduce((s,r)=>s+r.workingDays,0),lv=Reqs.all().filter(r=>r.status==='approved'&&r.type==='leave'&&(!empF||r.empId===empF)).length;
+    present.push(p);absent.push(Math.max(0,w-p));leave.push(lv);
+  });
+  const ctx=document.getElementById('att-chart').getContext('2d');
+  if(attChart) attChart.destroy();
+  attChart=new Chart(ctx,{type:'bar',data:{labels:mos,datasets:[{label:'Present',data:present,backgroundColor:'rgba(0,102,255,.82)',borderRadius:5,borderSkipped:false},{label:'Absent',data:absent,backgroundColor:'rgba(229,57,53,.75)',borderRadius:5,borderSkipped:false},{label:'Leave',data:leave,backgroundColor:'rgba(245,166,35,.8)',borderRadius:5,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:12}}},y:{grid:{color:'#eaf0fa'},beginAtZero:true,ticks:{font:{size:12}}}}}});
+}
+
+function switchTab(id){
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>{b.classList.toggle('on',['records','salary','chart'][i]===id);});
+  document.querySelectorAll('.tab-pane').forEach((p,i)=>{p.classList.toggle('on',['records','salary','chart'][i]===id);});
+  if(id==='salary'){populateSalaryTab();renderSalary();}
+  if(id==='chart'){populateSalaryTab();renderAttChart();}
+}
+
+buildMonthStrip(); buildKpis(); renderRecords();
+</script>
+</body>
+</html>
